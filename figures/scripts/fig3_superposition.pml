@@ -17,8 +17,17 @@ set two_sided_lighting, on
 set transparency_mode, 2
 
 # Fig 3 — native 사슬 A vs 설계 M2_T0.3_s2 (ESMFold S1 예측)
-# 중첩 기준: 전체 Cα. 셀 [40]의 scRMSD와 같은 정의라 그림과 수치가 대응합니다.
-# (참고: 프레임워크만으로 맞추면 CDR3 차이가 더 커 보이지만, 보고한 수치와
+# 중첩 기준: 전체 Cα를 출현 순서로 1:1 짝지은 최소제곱 적합. 셀 [40]과
+# scripts/sc_metrics.py의 scRMSD와 같은 정의라 그림과 수치가 대응합니다.
+#
+# pair_fit을 쓰는 이유가 있습니다. super는 cycles를 주지 않으면 이상치
+# 제거를 5회 돌리고 정렬 대상 원자도 스스로 고릅니다. 그러면 보고한
+# scRMSD보다 잘 맞은 상태로 그림이 그려집니다. pair_fit은 두 선택의
+# 원자를 순서대로 전부 짝지어 씁니다. 개수가 다르면 에러로 멈추는데
+# 그것도 의도한 동작입니다 — 사슬을 잘못 집었을 때 조용히 틀린 그림이
+# 나오는 쪽이 더 나쁩니다.
+#
+# (참고: 프레임워크만으로 맞추면 CDR3 차이가 더 커 보이지만 보고한 수치와
 #  어긋납니다. Fig 5는 루프 비교가 목적이라 프레임워크 기준을 씁니다.)
 load /mnt/c/Users/PC/Downloads/exercise/work/01_clean/8YVJ_clean.pdb, native
 load /mnt/c/Users/PC/Downloads/exercise/work/03_refold/S1_esmfold/M2_T0.3_s2.pdb, design
@@ -39,7 +48,7 @@ show sticks, (native or design) and resi 110 and not hydro
 color yellow, (native or design) and resi 110 and elem S
 
 # scRMSD = 1.21 A (셀 [40] metrics.csv 기준)
-super design, native
+pair_fit design and name CA, native and name CA
 orient native
 turn y, 20
 
