@@ -1,0 +1,19 @@
+# 계면 점수·렌더링 단계 — 셀 [45]·[46], scripts/06_render.py
+#
+# Linux 전용입니다. 네이티브 Windows에서는 설치되지 않습니다.
+#   PyRosetta  Linux 휠만 배포됩니다.
+#   PyMOL      PyPI Windows 휠이 의존 DLL을 번들하지 않아 import에서 실패합니다.
+# 그래서 이 단계만 WSL2 Ubuntu 22.04 / Python 3.10.12 에서 돌렸습니다.
+
+-r requirements.txt
+
+pymol-open-source==3.2.0a0
+
+# PyRosetta는 PyPI에 없습니다. 설치 순서:
+#   pip install pyrosetta-installer==0.1.2
+#   python -c "import pyrosetta_installer; pyrosetta_installer.install_pyrosetta()"
+# 위 실행이 설치한 버전이 아래입니다. 라이선스는 비상업 연구용이며
+# 저장소에는 PyRosetta 코드나 가중치가 들어 있지 않습니다.
+#
+#   pyrosetta==2026.39+release.49e05e797c
+pyrosetta-installer==0.1.2
