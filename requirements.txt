@@ -1,0 +1,15 @@
+# 로컬 분석 단계 — 셀 [40] 이후의 지표 산출, scripts/, tests/
+#
+# 이 파일만 설치하면 metrics.csv를 다시 만들 수 있고 tests/가 전부 돕니다.
+# GPU가 필요한 구조 생성·재예측 단계는 requirements-colab.txt,
+# PyMOL·PyRosetta 단계는 requirements-structure.txt를 보십시오.
+#
+# 핀은 work/04_metrics/provenance.json을 만든 WSL2 Ubuntu 22.04 /
+# Python 3.10.12 환경에서 실제로 설치되어 있던 버전입니다.
+# (`pip freeze` 대신 site-packages의 dist-info에서 확인)
+
+biopython==1.88
+matplotlib==3.10.9
+numpy==2.2.6
+pandas==2.3.3
+requests==2.34.2

@@ -1,0 +1,48 @@
+name: tests
+
+# GPU 단계는 돌리지 않습니다. 돌릴 수도 없습니다 — ProteinMPNN·ESMFold·
+# ColabFold는 GPU와 수 GB의 가중치가 필요하고 러너에 둘 다 없습니다.
+#
+# 대신 지표 산출 단계를 돌립니다. 예측 구조와 원본 구조가 저장소에 들어
+# 있으므로, README 표 1a의 scRMSD를 전부 다시 계산해 기록된 값과
+# 대조할 수 있습니다. 결과 절의 숫자를 레포만 받은 사람이 확인할 수 있는
+# 지점은 여기뿐입니다.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 은 work/04_metrics/provenance.json 에 기록된 버전입니다.
+        # 3.12 는 핀이 더 새 인터프리터에서도 서는지 보기 위한 것입니다.
+        python: ["3.10", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: 의존성 설치
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: 설치된 버전 기록
+        run: pip freeze
+
+      - name: 테스트
+        run: pytest
+
+      - name: 표 1a 재계산 (metrics.csv 대조)
+        run: python scripts/sc_metrics.py --verify work/04_metrics/metrics.csv

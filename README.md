@@ -130,7 +130,17 @@ H0: 차이 없음
 PyRosetta는 Linux 휠만 제공하고, PyMOL은 PyPI Windows 휠이 의존 DLL을 번들하지
 않아 import에서 실패합니다. 해당 단계는 WSL2에서 실행했습니다.
 
-전 단계의 seed·버전·플랫폼은 `work/04_metrics/provenance.json`과 각 출력 CSV의 컬럼에 기록됩니다.
+환경 파일은 단계별로 나누어 두었습니다. `requirements.txt`가 지표 산출과
+`scripts/`, `requirements-colab.txt`가 GPU 단계, `requirements-structure.txt`가
+PyMOL·PyRosetta 단계, `requirements-dev.txt`가 테스트입니다.
+
+seed·버전·플랫폼의 기록은 두 곳에 있고, 가리키는 실행이 다릅니다.
+`work/04_metrics/metrics.csv`의 `run_utc`·`python`·`platform`·`tool_version`
+컬럼은 행마다 그 값을 낸 실행을 가리키며, 위 표의 Colab 실행과 일치합니다.
+`work/04_metrics/provenance.json`은 그 디렉터리에 마지막으로 쓴 실행 하나만
+남기므로, 11월 2일 WSL2에서 Rosetta·PyMOL 델타를 돌린 실행으로 덮여 있습니다.
+거기 적힌 Python 3.10.12와 numpy 2.2.6은 그 실행의 값이고 Colab 본 실행의
+값이 아닙니다. 행 단위로 남는 CSV 컬럼이 기준입니다.
 
 ---
 
@@ -620,6 +630,27 @@ git clone <this-repo> && cd vhh-mpnn-selfconsistency
 # 셀 01 → 50 을 순서대로 실행 (10·11은 타깃 선정 기록용, 생략 가능)
 ```
 
+GPU가 없어도 표 1a의 scRMSD는 전부 다시 계산할 수 있습니다. 재예측 구조와
+원본 구조가 저장소에 들어 있고, 지표 산출은 CPU만 씁니다.
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+python scripts/sc_metrics.py --verify work/04_metrics/metrics.csv
+```
+
+`--verify`는 S1 전체를 다시 계산해 `metrics.csv`에 기록된 scRMSD와 대조하고,
+0.01 Å을 넘는 차이가 하나라도 있으면 실패로 끝납니다. GitHub Actions가
+push마다 같은 두 명령을 Python 3.10과 3.12에서 돌립니다
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
+
+중첩 계산 자체는 [`scripts/sc_metrics.py`](scripts/sc_metrics.py)에 모아 두었고
+[`tests/test_sc_metrics.py`](tests/test_sc_metrics.py)가 검증합니다. 회전·평행이동
+불변성과 거울상 거부는 셀 `[40]`이 쓴 `Bio.PDB.Superimposer`와 교차 확인합니다.
+셀 `[40]`은 두 사슬의 Cα 개수가 다를 때 짧은 쪽에 맞춰 잘랐는데, 모듈 쪽은
+에러를 냅니다. 설계 사슬 A(129잔기) 대신 항원 사슬 B(118잔기)를 집으면
+전자는 118잔기만 비교한 숫자를 조용히 돌려주기 때문입니다.
+
 노트북은 자신이 있는 폴더를 저장소 루트로 인식하므로(`LOCAL_ROOT = cwd`),
 clone 위치에 관계없이 그대로 동작합니다. 실행 결과를 담은 노트북은
 [`protein_design_sc_executed.ipynb`](protein_design_sc_executed.ipynb)에 출력과 함께 보존돼 있습니다.
@@ -667,6 +698,14 @@ figures/
   README.md                   그림별 선택 근거
 scripts/
   06_render.py                .pml 생성 + 헤드리스 렌더링
+  sc_metrics.py               scRMSD·TM-score 참조 구현 + 표 1a 재계산 CLI
+tests/
+  test_sc_metrics.py          기하·짝짓기·표 1a 대조
+requirements.txt                지표 산출·scripts (핀 고정)
+requirements-colab.txt          GPU 단계
+requirements-structure.txt      PyMOL·PyRosetta (Linux 전용)
+requirements-dev.txt            테스트
+.github/workflows/tests.yml     push마다 pytest + 표 1a 재계산
 ```
 
 상세 분석과 해석은 [`RESULTS_ANALYSIS.md`](RESULTS_ANALYSIS.md) 참조.
