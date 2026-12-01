@@ -655,8 +655,30 @@ push마다 같은 두 명령을 Python 3.10과 3.12에서 돌립니다
 전자는 118잔기만 비교한 숫자를 조용히 돌려주기 때문입니다.
 
 노트북은 자신이 있는 폴더를 저장소 루트로 인식하므로(`LOCAL_ROOT = cwd`),
-clone 위치에 관계없이 그대로 동작합니다. 실행 결과를 담은 노트북은
-[`protein_design_sc_executed.ipynb`](protein_design_sc_executed.ipynb)에 출력과 함께 보존돼 있습니다.
+clone 위치에 관계없이 그대로 동작합니다.
+
+### 노트북 두 개의 역할이 다릅니다
+
+[`protein_design_sc.ipynb`](protein_design_sc.ipynb)는 **돌릴 템플릿**입니다.
+출력과 실행 번호를 비워 두었습니다. 받은 사람이 "이게 그때 나온 값인가"를
+묻지 않아도 되게 하려는 것입니다.
+
+[`protein_design_sc_executed.ipynb`](protein_design_sc_executed.ipynb)는
+**출력 보존본**입니다. Colab 세션에서 단계를 나눠 재실행하며 만든 기록이라
+셀 실행 번호가 선형이 아니고, 셀 순서대로 한 번에 돌린 결과가 아닙니다.
+GPU 단계를 다시 돌릴 방법이 없어 그대로 두었습니다. 셀 헤더에 적힌
+`scripts/*.py` 경로도 당시 계획대로 남아 있는데, 그 파일들은 만들어지지
+않았습니다(템플릿 쪽은 정리했습니다).
+
+그래서 **선형 재현의 근거는 노트북이 아니라 CI입니다.** 위의 `pytest` 와
+`--verify` 두 명령이 push마다 깨끗한 러너에서 돌고, 표 1a의 scRMSD를
+전부 다시 계산해 기록된 값과 대조합니다. 노트북이 해 줄 수 없는 증명을
+그쪽이 합니다.
+
+[`tests/test_notebook_hygiene.py`](tests/test_notebook_hygiene.py)가 위
+두 문단의 약속을 검사합니다. 템플릿에 실행 흔적이 남지 않았는지, 실행본에는
+반대로 출력이 남아 있는지, 셀 헤더가 없는 파일을 가리키지 않는지, 그리고
+바로 위 `셀 01 → 50` 이라는 안내가 실제 셀 라벨과 맞는지.
 
 노트북은 Colab과 로컬 Windows 양쪽에서 동작합니다. 로컬 환경 구축과 단계별 실행 환경은
 [`COLAB_RUNBOOK.md`](COLAB_RUNBOOK.md) 참조. GPU 없이 로컬에서 돌릴 경우 ProteinMPNN(CPU, 8서열/27초)까지만
@@ -667,8 +689,8 @@ clone 위치에 관계없이 그대로 동작합니다. 실행 결과를 담은 
 ## 산출물
 
 ```
-protein_design_sc.ipynb         실행용 노트북 (Colab / 로컬 공용)
-protein_design_sc_executed.ipynb  출력이 포함된 실행본 — 본 결과의 원본 기록
+protein_design_sc.ipynb         실행용 템플릿 (Colab / 로컬 공용, 출력·실행번호 없음)
+protein_design_sc_executed.ipynb  출력 보존본 — 단계별 재실행 기록 (선형 실행본 아님)
 protein_design_sc_protocol.md   사전 작성한 기획·프로토콜 문서 (2026-10-22)
 data/
   target_candidates.csv       RCSB 조회 결과
@@ -704,6 +726,7 @@ scripts/
   sc_metrics.py               scRMSD·TM-score 참조 구현 + 표 1a 재계산 CLI
 tests/
   test_sc_metrics.py          기하·짝짓기·표 1a 대조
+  test_notebook_hygiene.py    노트북이 인용한 경로·실행 흔적·README 셀 범위
 requirements.txt                지표 산출·scripts (핀 고정)
 requirements-colab.txt          GPU 단계
 requirements-structure.txt      PyMOL·PyRosetta (Linux 전용)
