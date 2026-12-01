@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """델타 B — 구조 그림 3종을 PyMOL 스크립트로 생성하고 헤드리스 렌더링한다.
 
-수작업 스크린샷이 아니라 **데이터에서 스크립트를 만들어** 렌더링합니다.
+수작업 스크린샷이 아니라 데이터에서 스크립트를 만들어 렌더링합니다.
 생성된 .pml은 figures/scripts/ 에 남고 git에 커밋되므로, 그림이 어떤
 선택을 거쳐 만들어졌는지 제3자가 읽어서 검증할 수 있습니다.
 
@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 
+import numpy as np
 import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -40,7 +41,7 @@ METRICS = ROOT / "work/04_metrics/metrics.csv"
 # auto_zoom을 끄는 이유: 켜져 있으면 load 할 때마다 카메라가 리셋되어,
 # 스크립트 끝에서 지정한 orient/zoom이 중간 load에 덮일 수 있습니다.
 #
-# ★ load 후에 hide everything을 호출해야 합니다 ★
+# load 후에 hide everything을 호출해야 합니다.
 #   PyMOL은 polymer를 로드하면 cartoon을 자동으로 켜고(auto_show_classified)
 #   객체마다 다른 색을 자동 배정합니다. hide를 load보다 먼저 쓰면
 #   그 뒤에 로드된 객체들이 전부 기본 표시로 떠버립니다.
@@ -97,11 +98,16 @@ def pick_design(mode: str, explicit: str | None) -> tuple[str, float]:
     선택 편향이 되고, 이 레포는 한계 5에서 이미 S2 선정 편향을 지적한 바
     있습니다. 같은 기준을 그림에도 적용합니다.
     """
-    if explicit:
-        return explicit, float("nan")
     m = pd.read_csv(METRICS)
     s1 = m[(m["stage"] == "S1") & (m["group"].str.startswith("design"))]
     s1 = s1.sort_values("scRMSD").reset_index(drop=True)
+    if explicit:
+        # 직접 지정해도 scRMSD는 metrics.csv에서 찾아옵니다. 예전에는
+        # nan을 돌려줘서 그림 주석과 콘솔에 "scRMSD = nan"이 찍혔습니다.
+        hit = s1[s1["name"] == explicit]
+        if hit.empty:
+            raise SystemExit(f"{explicit} 가 metrics.csv의 S1 설계에 없습니다")
+        return explicit, float(hit.iloc[0]["scRMSD"])
     if mode == "best":
         row = s1.iloc[0]
     elif mode == "worst":
@@ -118,8 +124,17 @@ def pml_fig3(reg: dict, design: str, scrmsd: float) -> str:
     design_pdb = S1DIR / f"{design}.pdb"
     return PREAMBLE + f"""
 # Fig 3 — native 사슬 A vs 설계 {design} (ESMFold S1 예측)
-# 중첩 기준: 전체 Cα. 셀 [40]의 scRMSD와 같은 정의라 그림과 수치가 대응합니다.
-# (참고: 프레임워크만으로 맞추면 CDR3 차이가 더 커 보이지만, 보고한 수치와
+# 중첩 기준: 전체 Cα를 출현 순서로 1:1 짝지은 최소제곱 적합. 셀 [40]과
+# scripts/sc_metrics.py의 scRMSD와 같은 정의라 그림과 수치가 대응합니다.
+#
+# pair_fit을 쓰는 이유가 있습니다. super는 cycles를 주지 않으면 이상치
+# 제거를 5회 돌리고 정렬 대상 원자도 스스로 고릅니다. 그러면 보고한
+# scRMSD보다 잘 맞은 상태로 그림이 그려집니다. pair_fit은 두 선택의
+# 원자를 순서대로 전부 짝지어 씁니다. 개수가 다르면 에러로 멈추는데
+# 그것도 의도한 동작입니다 — 사슬을 잘못 집었을 때 조용히 틀린 그림이
+# 나오는 쪽이 더 나쁩니다.
+#
+# (참고: 프레임워크만으로 맞추면 CDR3 차이가 더 커 보이지만 보고한 수치와
 #  어긋납니다. Fig 5는 루프 비교가 목적이라 프레임워크 기준을 씁니다.)
 load {NATIVE}, native
 load {design_pdb}, design
@@ -140,7 +155,7 @@ show sticks, (native or design) and resi {sel(reg['cys'])} and not hydro
 color yellow, (native or design) and resi {sel(reg['cys'])} and elem S
 
 # scRMSD = {scrmsd:.2f} A (셀 [40] metrics.csv 기준)
-super design, native
+pair_fit design and name CA, native and name CA
 orient native
 turn y, 20
 
@@ -209,31 +224,44 @@ def pml_fig5(reg: dict, per_temp: int = 4) -> str:
 
     lines = [PREAMBLE, f"""
 # Fig 5 — 온도별 CDR3 백본 앙상블 (ESMFold S1 예측)
-# 중첩 기준: **프레임워크(CDR3 제외) Cα**. 루프끼리 비교하는 것이 목적이므로
-# 전체 Cα로 맞추면 루프 차이가 프레임워크 쪽으로 흡수되어 보이지 않습니다.
-# Fig 3와 기준이 다른 이유가 이것입니다.
+# 중첩 기준: 프레임워크(CDR3 제외) Cα를 순서대로 1:1 짝지은 최소제곱 적합.
+# 루프끼리 비교하는 것이 목적이므로 전체 Cα로 맞추면 루프 차이가
+# 프레임워크 쪽으로 흡수되어 보이지 않습니다. Fig 3와 기준이 다른 이유입니다.
 #
-# 순서 주의: load -> super 를 모두 끝낸 뒤에 hide everything 을 합니다.
+# Fig 3와 같은 이유로 super가 아니라 pair_fit입니다. 여기서는 방향이 더
+# 불편합니다 — super의 이상치 제거는 프레임워크를 실제보다 잘 맞추고,
+# 그만큼 CDR3가 더 벌어져 보입니다. 이 그림의 목적이 "온도가 올라가면
+# CDR3 다양성이 커지는가"이므로 편향이 주장하려는 방향과 같습니다.
+#
+# 순서 주의: load -> pair_fit 을 모두 끝낸 뒤에 hide everything 을 합니다.
 # 먼저 숨기면 이후 로드된 객체가 기본 cartoon으로 되살아납니다.
 load {NATIVE}, native
 remove native and not chain {reg['chain']}
 """]
 
-    # 온도별로 scRMSD 중앙값 근처를 고르게 뽑습니다. 상위만 뽑으면
+    # 온도별로 scRMSD 분포 전 구간에서 고르게 뽑습니다. 상위만 뽑으면
     # "가장 잘된 것들"의 앙상블이 되어 다양성을 과소평가합니다.
+    #
+    # 옛 코드는 step = len(grp) // per_temp 로 건너뛰며 앞에서부터
+    # per_temp개를 잘랐습니다. n=14, per_temp=4 면 0, 3, 6, 9 가 뽑히고
+    # 최악 4건(10~13)이 통째로 빠집니다. 상위만 뽑지 않겠다고 적어 놓고
+    # 하위를 버리고 있었습니다. linspace는 양 끝을 포함해 0, 4, 9, 13 을
+    # 줍니다.
     shown: list[tuple[str, str]] = []
     for temp, color in TEMP_COLORS.items():
         grp = s1[s1["group"] == f"design_{temp}"].sort_values("scRMSD")
         if grp.empty:
             continue
-        step = max(1, len(grp) // per_temp)
-        picked = grp.iloc[::step].head(per_temp)
+        k = min(per_temp, len(grp))
+        idx = np.unique(np.linspace(0, len(grp) - 1, k).round().astype(int))
+        picked = grp.iloc[idx]
         for _, r in picked.iterrows():
             obj = r["name"].replace(".", "_")
             shown.append((obj, color))
             lines.append(f"""
 load {S1DIR / (r['name'] + '.pdb')}, {obj}
-super {obj} and not resi {sel(reg['cdr3'])}, native and not resi {sel(reg['cdr3'])}""")
+pair_fit {obj} and name CA and not resi {sel(reg['cdr3'])}, \\
+         native and name CA and not resi {sel(reg['cdr3'])}""")
 
     # --- 여기서부터 표시. 모든 load가 끝난 뒤여야 합니다 ---------------
     lines.append("\n\nhide everything\n")
