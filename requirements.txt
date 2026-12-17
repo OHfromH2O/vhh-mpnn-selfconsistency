@@ -13,3 +13,8 @@ matplotlib==3.10.9
 numpy==2.2.6
 pandas==2.3.3
 requests==2.34.2
+
+# scripts/humanness.py — 인간 IGHV germline(IMGT 정렬)을 동봉합니다.
+# ANARCI 는 hmmscan 바이너리가 필요해 쓰지 않고, germline 데이터만 가져다
+# Biopython PairwiseAligner 로 직접 정렬합니다.
+abnumber==0.4.4
