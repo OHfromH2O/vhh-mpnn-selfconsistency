@@ -263,6 +263,74 @@ that row would be easy to drop.
 
 ---
 
+## Where the thresholds come from
+
+| value | used for | basis |
+|---|---|---|
+| **4.5 Å** | defining the redesign region (positions contacting antigen) | covers heavy-atom vdW contact at 3.4 Å (C···C radii sum) and hydrogen bonding at 2.8–3.2 Å while absorbing coordinate error; midpoint of the 4–5 Å range conventional in interface analysis |
+| **2.0 Å** | scRMSD success | the conventional boundary for "same fold" in structure comparison |
+| **80** | pLDDT success | standard AlphaFold confidence banding (above 70 confident, above 90 very high) |
+| **0.5** | ipTM success | the usual lower bound for trusting an AF2-multimer complex |
+
+**All four are conventions, not derivations.** Pre-registration buys "the
+value was not adjusted after seeing the results", not that the value is
+correct. And this repository **swept none of them** — whether a different
+threshold changes the conclusions is **unverified here.**
+
+---
+
+## Only instruments whose positive control passes
+
+One axis was dropped entirely. Here is the basis for that.
+
+### How ipTM 0.12 was read
+
+**What ipTM measures.** AF2-multimer's own estimate of how accurately it has
+placed the chains relative to one another (0–1). Below about 0.5 a complex
+prediction is conventionally not trusted; below 0.2 it is effectively no
+prediction. 0.12 is the model stating that it does not believe the complex it
+just produced.
+
+**Why this is not a problem with the designs.** The input was the native
+sequence. And **8YVJ is a 1.65 Å crystal structure** — the complex's existence
+is settled. Feeding the true sequence of a demonstrated complex returned 0.12.
+So what failed is the **instrument**, not the design. A tool that does not work
+on a known positive cannot adjudicate unknowns.
+
+**Why this is not an excuse.** The positive control and the 0.5 threshold were
+**both registered before execution** (§0.3). Written afterwards, discarding the
+axis would be unfalsifiable. The only thing that distinguishes this from
+dropping an inconvenient result is that **the condition for dropping it was
+written first.**
+
+**Cause — three candidates, none confirmed.**
+
+| candidate | basis | how to test |
+|---|---|---|
+| reduced settings | run with 1 model, 3 recycles, 1 seed | re-measure with 5 models, more recycles, several seeds — cheapest and first |
+| VHH–antigen complexes are hard | single-domain binders present small, shallow interfaces, a reported weak spot for AF2-multimer | benchmark ipTM over a panel of known VHH–antigen complexes |
+| repetitive antigen | CROPs is a β-solenoid repeat, so near-degenerate placements exist along the repeat (register ambiguity) | same measurement on a non-repetitive antigen |
+
+**What was done.** The axis is reported as a measurement failure and supports
+no claim. The values themselves are reported rather than hidden, with that
+label attached — hiding them would be worse when found later, and a label lets
+a reader judge. Part of the interface question was then recovered through an
+orthogonal physics route (PyRosetta InterfaceAnalyzer) whose criteria were also
+registered before it ran.
+
+**The point is that the positive control passes on that route.** Native scores
+`dG_separated` −49.6 REU, first overall. What separated the two metrics was not
+performance but whether the positive control cleared. The rule is not "AF2 is
+wrong and Rosetta is right" — it is **only instruments whose positive control
+passes are used.**
+
+**What is not claimed.** The positive control is **n = 1**. Whether ipTM fails
+across this class of complex or only on this one was not separated; doing that
+properly needs a small panel of known VHH–antigen complexes, and it was not
+done.
+
+---
+
 ## Method
 
 | stage | tool | note |
